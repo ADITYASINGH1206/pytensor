@@ -247,6 +247,13 @@ def convert(x, dtype=None):
             x_ = np.asarray(x)
             if x_.size == 0 and not hasattr(x, "dtype"):
                 x_ = np.asarray(x, dtype=config.floatX)
+            elif (
+                config.cast_policy == "numpy+floatX"
+                and not hasattr(x, "dtype")
+                and x_.dtype in ("float64", "float32")
+                and x_.dtype != config.floatX
+            ):
+                x_ = x_.astype(config.floatX)
     assert issubclass(type(x_), np.ndarray | np.memmap)
     return x_
 

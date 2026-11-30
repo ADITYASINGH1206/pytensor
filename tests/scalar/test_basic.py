@@ -586,3 +586,31 @@ def test_pow_negative_base_fractional_exponent(mode):
             f"Expected numpy float, got {type(result)}: {result}"
         )
     assert np.isnan(result), f"Expected nan, got {result}"
+
+
+@pytest.mark.parametrize("floatX", ["float32", "float64"])
+@pytest.mark.parametrize("cast_policy", ["numpy+floatX", "custom"])
+def test_convert_sequence_floatX(floatX, cast_policy):
+    from pytensor.scalar.basic import convert
+
+    with pytensor.config.change_flags(cast_policy=cast_policy, floatX=floatX):
+        expected_py_float = floatX if cast_policy == "numpy+floatX" else "float64"
+
+        for val in ([1.0, 2.0], (1.0, 2.0), [[1.0, 2.0], [3.0, 4.0]]):
+            assert convert(val).dtype == expected_py_float
+            assert pytensor.tensor.as_tensor_variable(val).dtype == expected_py_float
+            assert pytensor.tensor.constant(val).dtype == expected_py_float
+
+        # Empty sequences always use floatX
+        assert convert([]).dtype == floatX
+        assert convert(()).dtype == floatX
+
+        # Explicitly typed arrays and integer sequences keep their own dtypes
+        arr64 = np.array([1.0, 2.0], dtype="float64")
+        assert convert(arr64).dtype == "float64"
+        assert pytensor.tensor.as_tensor_variable(arr64).dtype == "float64"
+
+        arr32 = np.array([1.0, 2.0], dtype="float32")
+        assert convert(arr32).dtype == "float32"
+
+        assert convert([1, 2]).dtype == np.asarray([1, 2]).dtype
