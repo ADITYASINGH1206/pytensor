@@ -671,6 +671,37 @@ def all_inputs_have_key(
     return true_if(all(s is FactState.TRUE for s in input_states))
 
 
+def all_square_inputs_have_key(
+    key, op, feature, fgraph, node, input_states
+) -> list[FactState]:
+    """Output inherits the assumption iff every input is statically square and has it."""
+    if not all(
+        inp.type.ndim >= 2
+        and inp.type.shape[-2] is not None
+        and inp.type.shape[-2] == inp.type.shape[-1]
+        for inp in node.inputs
+    ):
+        return [FactState.UNKNOWN]
+    return all_inputs_have_key(key, op, feature, fgraph, node, input_states)
+
+
+def all_non_rectangular_inputs_have_key(
+    key, op, feature, fgraph, node, input_states
+) -> list[FactState]:
+    """Output inherits the assumption iff no input is statically rectangular and all have it."""
+    if any(
+        inp.type.ndim < 2
+        or (
+            inp.type.shape[-2] is not None
+            and inp.type.shape[-1] is not None
+            and inp.type.shape[-2] != inp.type.shape[-1]
+        )
+        for inp in node.inputs
+    ):
+        return [FactState.UNKNOWN]
+    return all_inputs_have_key(key, op, feature, fgraph, node, input_states)
+
+
 def check_assumption(
     fgraph: FunctionGraph | None, var: Any, key: AssumptionKey
 ) -> bool:

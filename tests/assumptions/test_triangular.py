@@ -242,3 +242,39 @@ def test_lu_solve_factor_is_unknown_triangular():
     _, af = make_fgraph(pt.linalg.lu_solve((lu, pivots), b))
     assert af.get(lu, LOWER_TRIANGULAR) == FactState.UNKNOWN
     assert af.get(lu, UPPER_TRIANGULAR) == FactState.UNKNOWN
+
+
+@pytest.mark.parametrize("key", [LOWER_TRIANGULAR, UPPER_TRIANGULAR])
+def test_rectangular_block_diag_and_kron_not_triangular(key):
+    x = pt.matrix("x", dtype="float64", shape=(3, 2))
+    bd = pt.linalg.block_diag(pt.eye(1, 2), x * pt.eye(3, 2))
+    k = pt.linalg.kron(pt.eye(1, 2), x * pt.eye(3, 2))
+    _, af = make_fgraph(bd, k)
+    assert af.get(bd, key) == FactState.UNKNOWN
+    assert af.get(k, key) == FactState.UNKNOWN
+
+
+@pytest.mark.parametrize("key", [LOWER_TRIANGULAR, UPPER_TRIANGULAR])
+def test_symbolic_shape_block_diag_and_kron_not_triangular(key):
+    n, m = pt.iscalars("n", "m")
+    bd = pt.linalg.block_diag(pt.eye(n, m), pt.eye(m, n))
+    k = pt.linalg.kron(pt.eye(n, m), pt.eye(m, n))
+    _, af = make_fgraph(bd, k)
+    assert af.get(bd, key) == FactState.UNKNOWN
+    assert af.get(k, key) == FactState.UNKNOWN
+
+
+def test_solve_with_rectangular_block_diag_matches_unoptimized():
+    import numpy as np
+
+    import pytensor
+    from pytensor.compile.mode import Mode
+
+    x = pt.matrix("x", dtype="float64", shape=(3, 2))
+    a = pt.eye(4) + pt.linalg.block_diag(pt.eye(1, 2), x * pt.eye(3, 2))
+    solution = pt.linalg.solve(a, pt.ones(4))
+
+    f_unopt = pytensor.function([x], solution, mode=Mode("py", None))
+    f_opt = pytensor.function([x], solution, mode=Mode("py", "fast_run"))
+    x_val = np.ones((3, 2))
+    np.testing.assert_allclose(f_opt(x_val), f_unopt(x_val))
